@@ -5,7 +5,7 @@ pipeline {
         DOCKER_IMAGE   = 'surajmohaliya123/kanbantaskmanager'
         IMAGE_TAG      = "${env.BUILD_NUMBER}"
         DOCKER_CREDS   = 'dockerhub-creds'
-        CONTAINER_NAME = 'kanban-app-manager'
+        CONTAINER_NAME = 'kanban-task-manager'
     }
 
     stages {
