@@ -61,7 +61,7 @@ pipeline {
             steps {
                 sh '''
                     NEW_NAME=$(cat .new_container)
-                    sleep 15
+                    sleep 35
                     STATUS=$(docker inspect --format='{{.State.Health.Status}}' ${NEW_NAME})
                     echo "New container (${NEW_NAME}) health status: $STATUS"
                     [ "$STATUS" = "healthy" ] || exit 1
