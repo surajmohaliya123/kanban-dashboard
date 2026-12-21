@@ -1,0 +1,24 @@
+# Dependencies & build outputs
+node_modules
+dist
+build
+.npm
+
+# Secrets & environment files
+.env
+.env.*
+*.pem
+*.key
+
+# Git & IDE files
+.git
+.gitignore
+.vscode
+.idea
+
+# Docker & OS files
+Dockerfile*
+docker-compose*
+.dockerignore
+*.log
+.DS_Store
