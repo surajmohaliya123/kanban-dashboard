@@ -46,7 +46,7 @@ pipeline {
         stage('Health Check New Container') {
             steps {
                 sh '''
-                    sleep 10
+                    sleep 40
                     STATUS=$(docker inspect --format='{{.State.Health.Status}}' ${CONTAINER_NAME})
                     echo "Container health status: $STATUS"
                     [ "$STATUS" = "healthy" ] || exit 1
