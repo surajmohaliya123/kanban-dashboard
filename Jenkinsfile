@@ -26,7 +26,7 @@ pipeline {
         stage('Registry Login + Push') {
             steps {
                 script {
-                    docker.withRegistry('https://docker.com', "${DOCKER_CREDS}") {
+                    docker.withRegistry('https://docker.io', "${DOCKER_CREDS}") {
                         docker.image("${DOCKER_IMAGE}:${IMAGE_TAG}").push()
                         docker.image("${DOCKER_IMAGE}:${IMAGE_TAG}").push('latest')
                     }
@@ -38,7 +38,7 @@ pipeline {
             steps {
                 sh '''
                     docker rm -f ${CONTAINER_NAME} || true
-                    docker run -d --name ${CONTAINER_NAME} --restart unless-stopped -p 80:80 ${DOCKER_IMAGE}:${IMAGE_TAG}
+                    docker run -d --name ${CONTAINER_NAME} --restart unless-stopped -p 80:8080 ${DOCKER_IMAGE}:${IMAGE_TAG}
                 '''
             }
         }
@@ -59,7 +59,7 @@ pipeline {
         success {
             echo "Deployment succeeded! Promoting ${DOCKER_IMAGE}:${IMAGE_TAG} to :stable..."
             script {
-                docker.withRegistry('https://docker.com', "${DOCKER_CREDS}") {
+                docker.withRegistry('https://docker.io', "${DOCKER_CREDS}") {
                     docker.image("${DOCKER_IMAGE}:${IMAGE_TAG}").push('stable')
                 }
             }
@@ -68,7 +68,7 @@ pipeline {
             echo "Deployment or health check failed! Rolling back to :stable..."
             sh '''
                 docker rm -f ${CONTAINER_NAME} || true
-                docker run -d --name ${CONTAINER_NAME} --restart unless-stopped -p 80:80 ${DOCKER_IMAGE}:stable || echo "No :stable image found yet."
+                docker run -d --name ${CONTAINER_NAME} --restart unless-stopped -p 80:8080 ${DOCKER_IMAGE}:stable || echo "No :stable image found yet."
             '''
         }
         always {
