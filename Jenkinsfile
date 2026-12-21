@@ -59,7 +59,7 @@ pipeline {
         success {
             echo "Deployment succeeded! Promoting ${DOCKER_IMAGE}:${IMAGE_TAG} to :stable..."
             script {
-                docker.withRegistry('https://docker.io', "${DOCKER_CREDS}") {
+                docker.withRegistry('', "${DOCKER_CREDS}") {
                     docker.image("${DOCKER_IMAGE}:${IMAGE_TAG}").push('stable')
                 }
             }
