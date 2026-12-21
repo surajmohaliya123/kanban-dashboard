@@ -26,7 +26,7 @@ pipeline {
         stage('Registry Login + Push') {
             steps {
                 script {
-                    docker.withRegistry('https://docker.io', "${DOCKER_CREDS}") {
+                    docker.withRegistry('', "${DOCKER_CREDS}") {
                         docker.image("${DOCKER_IMAGE}:${IMAGE_TAG}").push()
                         docker.image("${DOCKER_IMAGE}:${IMAGE_TAG}").push('latest')
                     }
