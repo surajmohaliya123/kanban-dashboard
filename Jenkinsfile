@@ -57,7 +57,7 @@ pipeline {
 
     post {
         success {
-            echo "Deployment succeeded! Promoting ${DOCKER_IMAGE}:${IMAGE_TAG} to :stable..."
+            echo "Deployment succeededd! Promoting ${DOCKER_IMAGE}:${IMAGE_TAG} to :stable..."
             script {
                 docker.withRegistry('', "${DOCKER_CREDS}") {
                     docker.image("${DOCKER_IMAGE}:${IMAGE_TAG}").push('stable')
