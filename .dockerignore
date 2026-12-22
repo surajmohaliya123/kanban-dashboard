@@ -22,3 +22,4 @@ docker-compose*
 .dockerignore
 *.log
 .DS_Store
+.txt
