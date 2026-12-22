@@ -37,8 +37,10 @@ pipeline {
         stage('Deploy to EC2') {
             steps {
                 sh '''
+                    docker rm -f kanban-blue kanban-green kanban-bkp ${CONTAINER_NAME} 2>/dev/null || true 
                     docker rm -f ${CONTAINER_NAME} || true
-                    docker run -d --name ${CONTAINER_NAME} --restart unless-stopped -p 80:8080 ${DOCKER_IMAGE}:${IMAGE_TAG}
+                    docker run -d --name ${CONTAINER_NAME} --restart unless-stopped --cpus="0.5" --memory="256m" --memory-swap="256m" -p 80:8080 ${DOCKER_IMAGE}:${IMAGE_TAG}
+
                 '''
             }
         }
