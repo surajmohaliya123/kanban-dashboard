@@ -22,4 +22,7 @@ docker-compose*
 .dockerignore
 *.log
 .DS_Store
-.txt
+
+# prject details files
+*.txt
+*.d
