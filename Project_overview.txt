@@ -1,0 +1,91 @@
+# Kanban Task Manager — Automated CI/CD & Zero-Downtime Deployment
+
+An end-to-end DevOps CI/CD pipeline built with **GitHub, Jenkins, Docker, Docker Hub, and Nginx on AWS EC2**. Every push to `main` automatically builds a hardened multi-stage Docker image, pushes immutable version tags to Docker Hub, and performs a **zero-downtime Blue-Green deployment** with automated health checks, resource caps, and rollback protection.
+
+---
+
+## Architecture Overview
+
+```text
+  [ Developer Push ] ──► [ GitHub Webhook ] ──► [ Jenkins CI/CD Pipeline ]
+                                                           │
+                       ┌───────────────────────────────────┴───────────────────────────────────┐
+                       ▼                                                                       ▼
+          [ 1. Docker Build & Push ]                                          [ 2. Blue-Green Deploy on EC2 ]
+          • Multi-stage Node + Nginx image                                    • Starts new container (:8081/:8082)
+          • Pushes :<BUILD_NUMBER>, :latest, :stable                          • Verifies Docker native HEALTHCHECK
+          • Zero secrets in code or logs                                      • Reloads Host Nginx (:80) with 0s downtime
+                                                                              • Archives previous container as kanban-bkp
+```
+
+---
+
+## Key DevOps Features
+
+* **Multi-Stage Production Dockerfile:** Compiles the React/Vite/TypeScript application in a `node:20-alpine` builder stage and serves static assets via a non-root `nginx:alpine` runtime image on port `8080`.
+* **Built-in Container Health Check:** Uses `wget --spider` inside the container every 30s (`--start-period=5s`, `--retries=3`) so Docker and Jenkins continuously monitor application health.
+* **Zero Secrets in Code or Logs:** All GitHub and Docker Hub credentials are stored in Jenkins Credentials Store and injected securely at runtime with automatic log masking (`********`).
+* **Automated GitHub Webhook Trigger:** Commits to `main` trigger Jenkins builds automatically with zero manual clicks.
+* **Zero-Downtime Blue-Green Deployment:** Alternates between two container slots (`kanban-blue` on `:8081` and `kanban-green` on `:8082`) behind an EC2 host Nginx reverse proxy (`:80`). Traffic switches only after the new container passes its health check.
+* **Automated Rollback & Backup:**
+  * If a new container fails its health check, Jenkins deletes the broken container immediately while the live container keeps serving traffic uninterrupted.
+  * Healthy builds are promoted to the `:stable` tag on Docker Hub, and the previous live container is stopped and renamed to `kanban-bkp`.
+
+---
+
+## Container Resource Limits & Justification
+
+Each deployed container is capped using Docker cgroup limits:
+
+```bash
+--cpus="0.5" --memory="256m"
+```
+
+| Resource | Baseline (`docker stats`) | Host Capacity | Configured Cap | Justification |
+| :--- | :--- | :--- | :--- | :--- |
+| **Memory** | `~3.5 MiB` | `3.72 GiB` | **`256 MiB`** | Provides **>70x memory headroom** for concurrent static asset requests while reserving ~3.45 GiB for co-located Jenkins builds (`npm ci`, `tsc`, `vite build`) and preventing host OOM crashes. |
+| **CPU** | `~0.00% – 1%` | All host vCPUs | **`0.5 vCPU`** | Static file delivery via `nginx:alpine` is lightweight; capping at 50% of one core prevents traffic spikes from starving CI build processes on the shared EC2 instance. |
+
+---
+
+## Pipeline Stages (`Jenkinsfile`)
+
+1. **Checkout Source:** Pulls the latest commit from `main` via GitHub SCM.
+2. **Docker Build + Tag:** Builds the multi-stage Docker image tagged with `${BUILD_NUMBER}`.
+3. **Registry Login + Push:** Authenticates to Docker Hub via Jenkins Credentials and pushes `:${BUILD_NUMBER}` and `:latest`.
+4. **Deploy New Container (Blue-Green):** Checks `/etc/nginx/conf.d/kanban-upstream.inc` (`8081` or `8082`) and starts the new container on the idle port with `--cpus="0.5" --memory="256m"`.
+5. **Health Check New Container:** Waits for Docker's native `HEALTHCHECK` to report `healthy` before allowing traffic cutover.
+6. **Switch Traffic & Stop Old Container:** Updates Nginx's upstream target, reloads Nginx (~1ms zero-downtime switch), and archives the previous container as `kanban-bkp`.
+7. **Post-Build Actions:**
+   * **Success:** Promotes the verified build tag to `:stable` on Docker Hub.
+   * **Failure:** Removes the unhealthy container while leaving live traffic untouched.
+   * **Always:** Prunes dangling Docker build layers (`docker image prune -f`) to conserve disk space.
+
+---
+
+## Verification & Health Commands
+
+Run these commands on the EC2 host to inspect the active deployment, resource caps, and Blue-Green routing:
+
+```bash
+# View active Blue/Green container, health status, and archived backup (kanban-bkp)
+docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+
+# Verify live CPU and 256MiB memory limits
+docker stats --no-stream
+
+# Inspect active Nginx upstream port (8081 or 8082)
+cat /etc/nginx/conf.d/kanban-upstream.inc
+
+# Test public HTTP response through Nginx reverse proxy
+curl -I http://127.0.0.1:80
+```
+
+---
+
+## Tech Stack
+
+* **Frontend:** React, TypeScript, Vite
+* **Containerization:** Docker (Multi-stage `node:20-alpine` & `nginx:alpine`), Docker Hub
+* **CI/CD & Automation:** Jenkins Declarative Pipeline, GitHub Webhooks
+* **Infrastructure & Routing:** AWS EC2 (Ubuntu), Nginx Reverse Proxy
